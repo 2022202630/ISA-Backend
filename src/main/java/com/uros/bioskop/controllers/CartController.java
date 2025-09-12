@@ -1,49 +1,54 @@
 package com.uros.bioskop.controllers;
 
 import com.uros.bioskop.entities.CartEntity;
+import com.uros.bioskop.security.JwtUtil;
 import com.uros.bioskop.services.CartService;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-import java.time.LocalDateTime;
+
 import java.util.List;
 import java.util.Map;
 
 @RestController
 @RequestMapping("/cart")
-@CrossOrigin(origins = "*")
 public class CartController {
 
     private final CartService cartService;
+    private final JwtUtil jwtUtil;
 
-    public CartController(CartService cartService) {
+    public CartController(CartService cartService, JwtUtil jwtUtil) {
         this.cartService = cartService;
+        this.jwtUtil = jwtUtil;
     }
 
     @PostMapping("/add")
-    public ResponseEntity<CartEntity> addToCart(@RequestBody Map<String, Object> payload) {
-        Long userId = Long.valueOf(payload.get("userId").toString());
-        Long movieId = Long.valueOf(payload.get("movieId").toString());
-        int seats = Integer.parseInt(payload.get("seats").toString());
-        LocalDateTime screeningTime = LocalDateTime.parse(payload.get("screeningTime").toString());
-
-        CartEntity cart = cartService.addToCart(userId, movieId, screeningTime, seats);
-        return ResponseEntity.status(HttpStatus.CREATED).body(cart);
+    public CartEntity addToCart(@RequestHeader("Authorization") String authHeader,
+                                @RequestBody Map<String, Long> request) {
+        String token = authHeader.replace("Bearer ", "");
+        String username = jwtUtil.extractUsername(token);
+        Long movieId = request.get("movieId");
+        return cartService.addToCart(username, movieId);
     }
 
-    @PostMapping("/checkout/{id}")
-    public ResponseEntity<CartEntity> checkout(@PathVariable Long id) {
-        CartEntity cart = cartService.checkout(id);
-        return ResponseEntity.ok(cart);
+
+    @GetMapping
+    public List<CartEntity> getCart(@RequestHeader("Authorization") String authHeader) {
+        String token = authHeader.replace("Bearer ", "");
+        String username = jwtUtil.extractUsername(token);
+        return cartService.getCart(username);
     }
 
-    @GetMapping("/user/{userId}")
-    public ResponseEntity<List<CartEntity>> getCart(@PathVariable Long userId) {
-        return ResponseEntity.ok(cartService.getUserCart(userId));
+    @DeleteMapping("/remove/{movieId}")
+    public void removeFromCart(@RequestHeader("Authorization") String authHeader,
+                               @PathVariable Long movieId) {
+        String token = authHeader.replace("Bearer ", "");
+        String username = jwtUtil.extractUsername(token);
+        cartService.removeFromCart(username, movieId);
     }
 
-    @GetMapping("/user/{userId}/history")
-    public ResponseEntity<List<CartEntity>> getReservations(@PathVariable Long userId) {
-        return ResponseEntity.ok(cartService.getUserReservations(userId));
+    @DeleteMapping("/clear")
+    public void clearCart(@RequestHeader("Authorization") String authHeader) {
+        String token = authHeader.replace("Bearer ", "");
+        String username = jwtUtil.extractUsername(token);
+        cartService.clearCart(username);
     }
 }
